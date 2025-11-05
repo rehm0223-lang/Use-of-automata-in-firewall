@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulador Firewall AFD - Monitoreo</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Simulador Firewall AFD - Monotoiro en Tiempo Real</h1>
+    </header>
+    <main class="container">
+      <div class="left-column">
+        <section class="panel control-panel">
+          <h3>Control de Tráfico</h3>
+          <div class="input-group">
+            <label for="ip-input">IP Origen:</label>
+            <input
+              type="text"
+              id="ip-input"
+              placeholder="Ej: 192.168.1.10"
+              value="192.168.1.10"
+            />
+          </div>
+          <div class="packet-buttons">
+            <button data-packet="SYN" class="packet-btn">Enviar SYN</button>
+            <button data-packet="ACK" class="packet-btn">Enviar ACK</button>
+            <button data-packet="DATA" class="packet-btn">Enviar DATA</button>
+            <button data-packet="FIN" class="packet-btn">Enviar FIN</button>
+          </div>
+          <p class="ip-limit-info">
+            Registradas: <span id="registered-ips-count">0</span> / 3
+          </p>
+        </section>
+
+        <section class="panel ips-monitor">
+          <h2>Panel de Monotoiro de IPS</h2>
+          <div class="table-header">
+            <span class="col-ip">IP Origen</span>
+            <span class="col-estado-tcp">Paquete</span>
+            <span class="col-estado-ip">Estado</span>
+            <span class="col-intentos">Intentos</span>
+            <span class="col-accion">Acción Reciente</span>
+          </div>
+          <div id="traffic-log"></div>
+        </section>
+      </div>
+
+      <section class="panel automata-viz">
+        <h2>Visualización del Autómata - Secuencia TCP</h2>
+        <div id="automata-graph">
+          <svg width="450" height="350" viewBox="0 0 450 350">
+            <defs>
+              <marker
+                id="arrowhead"
+                markerWidth="10"
+                markerHeight="7"
+                refX="0"
+                refY="3.5"
+                orient="auto"
+              >
+                <polygon points="0 0, 10 3.5, 0 7" fill="gray" />
+              </marker>
+              <marker
+                id="arrowhead-active"
+                markerWidth="10"
+                markerHeight="7"
+                refX="0"
+                refY="3.5"
+                orient="auto"
+              >
+                <polygon
+                  points="0 0, 10 3.5, 0 7"
+                  fill="var(--color-highlight)"
+                />
+              </marker>
+            </defs>
+
+            <g class="node-group">
+              <circle
+                id="q0-node"
+                cx="100"
+                cy="100"
+                r="30"
+                class="node-circle active"
+              />
+              <text x="100" y="105" class="node-label">q0</text>
+            </g>
+            <g class="node-group">
+              <circle
+                id="q1-node"
+                cx="250"
+                cy="100"
+                r="30"
+                class="node-circle"
+              />
+              <text x="250" y="105" class="node-label">q1</text>
+            </g>
+            <g class="node-group">
+              <circle
+                id="q2-node"
+                cx="250"
+                cy="200"
+                r="30"
+                class="node-circle"
+              />
+              <text x="250" y="205" class="node-label">q2</text>
+            </g>
+            <g class="node-group">
+              <circle
+                id="q3-node"
+                cx="400"
+                cy="200"
+                r="30"
+                class="node-circle"
+              />
+              <text x="400" y="205" class="node-label">q3</text>
+            </g>
+            <g class="node-group">
+              <circle
+                id="q4-node"
+                cx="400"
+                cy="100"
+                r="30"
+                class="node-circle"
+              />
+              <text x="400" y="105" class="node-label">q4</text>
+            </g>
+
+            <line
+              x1="130"
+              y1="100"
+              x2="220"
+              y2="100"
+              class="edge-line"
+              data-from="q0"
+              data-to="q1"
+              data-packet="SYN"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="175" y="90" class="edge-label">SYN</text>
+
+            <line
+              x1="250"
+              y1="130"
+              x2="250"
+              y2="170"
+              class="edge-line"
+              data-from="q1"
+              data-to="q2"
+              data-packet="ACK"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="260" y="150" class="edge-label">ACK</text>
+
+            <line
+              x1="280"
+              y1="200"
+              x2="370"
+              y2="200"
+              class="edge-line"
+              data-from="q2"
+              data-to="q3"
+              data-packet="DATA"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="325" y="190" class="edge-label">DATA</text>
+
+            <line
+              x1="390"
+              y1="175"
+              x2="390"
+              y2="125"
+              class="edge-line"
+              data-from="q3"
+              data-to="q4"
+              data-packet="FIN"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="410" y="150" class="edge-label">FIN</text>
+
+            <line
+              x1="275"
+              y1="175"
+              x2="375"
+              y2="125"
+              class="edge-line"
+              data-from="q2"
+              data-to="q4"
+              data-packet="FIN"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="325" y="160" class="edge-label">FIN</text>
+
+            <line
+              x1="280"
+              y1="100"
+              x2="370"
+              y2="100"
+              class="edge-line"
+              data-from="q1"
+              data-to="q4"
+              data-packet="FIN"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="325" y="90" class="edge-label">FIN</text>
+
+            <line
+              x1="400"
+              y1="130"
+              x2="100"
+              y2="130"
+              class="edge-line"
+              data-from="q4"
+              data-to="q0"
+              data-packet="ACK"
+              marker-end="url(#arrowhead)"
+            />
+            <text x="250" y="120" class="edge-label">ACK</text>
+
+            <circle
+              cx="400"
+              cy="200"
+              r="38"
+              class="loop-path"
+              data-from="q3"
+              data-to="q3"
+              data-packet="DATA"
+              fill="none"
+              stroke="gray"
+              stroke-width="2"
+            />
+            <text x="420" y="240" class="edge-label">DATA</text>
+          </svg>
+        </div>
+        <div class="current-state-info">
+          Estado Actual de <span id="current-ip">NINGUNA IP</span>:
+          <span id="current-state" class="active-state">N/A</span>
+          (<span id="current-description">Sin actividad monitoreada</span>)
+        </div>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>

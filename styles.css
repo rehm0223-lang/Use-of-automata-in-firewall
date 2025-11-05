@@ -1,0 +1,492 @@
+:root {
+  --bg-dark: #1e1e1e;
+  --panel-bg: #2d2d2d;
+  --text-light: #f5f5f5;
+  --color-blocked: #d9534f; /* Rojo */
+  --color-accepted: #5cb85c; /* Verde */
+  --color-highlight: #00bcd4; /* Azul cian para resaltar */
+  --node-color: #555; /* Color por defecto de los nodos */
+  --edge-color: gray; /* Color por defecto de las flechas */
+}
+
+/* ... (Estilos body, header, .container, .panel, .panel h2 - SIN CAMBIOS) ... */
+
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-light);
+  margin: 0;
+  padding: 0;
+}
+
+header {
+  background-color: var(--panel-bg);
+  padding: 15px 20px;
+  text-align: center;
+  border-bottom: 2px solid var(--color-highlight);
+}
+
+.container {
+  display: flex;
+  padding: 20px;
+  gap: 20px;
+  min-height: 85vh;
+}
+
+.panel {
+  background-color: var(--panel-bg);
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
+.panel h2,
+.panel h3 {
+  color: var(--text-light);
+  border-bottom: 1px solid #444;
+  padding-bottom: 10px;
+  margin-top: 0;
+  margin-bottom: 15px;
+}
+
+/* --- NUEVOS ESTILOS DE ESTRUCTURA Y CONTROL --- */
+
+.left-column {
+  flex: 1; /* Ocupa la mitad del espacio total */
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ips-monitor {
+  flex-grow: 1; /* Permite que el panel de monitoreo ocupe el espacio restante */
+}
+
+.automata-viz {
+  flex: 1; /* Ocupa la otra mitad del espacio total */
+}
+
+.control-panel h3 {
+  margin-bottom: 5px;
+}
+
+.input-group {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.input-group label {
+  margin-right: 10px;
+  font-weight: bold;
+}
+
+#ip-input {
+  flex-grow: 1;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #444;
+  background-color: #333;
+  color: var(--text-light);
+}
+
+.packet-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.packet-btn {
+  flex-grow: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 4px;
+  background-color: var(--color-highlight);
+  color: var(--bg-dark);
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.packet-btn:hover {
+  background-color: #00e0ff;
+}
+
+.ip-limit-info {
+  font-size: 14px;
+  color: #aaa;
+}
+
+#registered-ips-count {
+  font-weight: bold;
+  color: var(--color-accepted);
+}
+
+/* ... (Estilos del Log y Autómata - SIN CAMBIOS SIGNIFICATIVOS) ... */
+
+.ips-monitor .table-header,
+.ips-monitor .log-row {
+  display: flex;
+  padding: 8px 0;
+  font-size: 14px;
+  border-bottom: 1px dashed #3a3a3a;
+}
+
+.ips-monitor .table-header {
+  font-weight: bold;
+  color: var(--color-highlight);
+  border-bottom: 2px solid #555;
+  margin-bottom: 5px;
+}
+
+.ips-monitor .col-ip {
+  flex: 2;
+}
+.ips-monitor .col-estado-tcp,
+.ips-monitor .col-estado-ip,
+.ips-monitor .col-intentos {
+  flex: 1.5;
+  text-align: center;
+}
+.ips-monitor .col-accion {
+  flex: 2;
+  text-align: right;
+  font-weight: bold;
+}
+
+.log-row {
+  margin-top: 5px;
+  align-items: center;
+}
+
+.log-row .col-accion {
+  padding: 3px 6px;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.log-row.blocked {
+  background-color: rgba(217, 83, 79, 0.2); /* Fondo sutil rojo */
+  border-left: 5px solid var(--color-blocked);
+}
+.log-row.blocked .col-accion {
+  background-color: var(--color-blocked);
+  color: var(--text-light);
+}
+
+.log-row.accepted {
+  background-color: rgba(92, 184, 92, 0.2); /* Fondo sutil verde */
+  border-left: 5px solid var(--color-accepted);
+}
+.log-row.accepted .col-accion {
+  background-color: var(--color-accepted);
+  color: var(--text-light);
+}
+
+/* --- Estilos SVG --- */
+svg {
+  border: 1px solid #444;
+  border-radius: 5px;
+  background-color: #1a1a1a;
+}
+
+.node-circle {
+  fill: var(--node-color);
+  stroke: #888;
+  stroke-width: 2;
+  transition: all 0.3s ease-in-out;
+}
+
+.node-label {
+  fill: var(--text-light);
+  font-size: 14px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.edge-line {
+  stroke: var(--edge-color);
+  stroke-width: 2;
+  transition: all 0.3s ease-in-out;
+}
+
+.edge-label {
+  fill: var(--text-light);
+  font-size: 12px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* Estilos para el estado activo */
+.node-circle.active {
+  fill: var(--color-highlight);
+  stroke: var(--color-highlight);
+  box-shadow: 0 0 10px var(--color-highlight);
+}
+
+.edge-line.active {
+  stroke: var(--color-highlight);
+  stroke-width: 3;
+}
+
+.current-state-info {
+  font-size: 16px;
+  padding: 10px;
+  background-color: #222;
+  border-radius: 5px;
+  border: 1px solid #444;
+}
+
+.active-state {
+  color: var(--color-highlight);
+  font-weight: bold;
+  padding: 2px 5px;
+  background-color: rgba(0, 188, 212, 0.3);
+  border-radius: 3px;
+}
+:root {
+  --bg-dark: #1e1e1e;
+  --panel-bg: #2d2d2d;
+  --text-light: #f5f5f5;
+  --color-blocked: #d9534f; /* Rojo */
+  --color-accepted: #5cb85c; /* Verde */
+  --color-highlight: #00bcd4; /* Azul cian para resaltar */
+  --node-color: #555; /* Color por defecto de los nodos */
+  --edge-color: gray; /* Color por defecto de las flechas */
+}
+
+/* ... (Estilos body, header, .container, .panel, .panel h2 - SIN CAMBIOS) ... */
+
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-light);
+  margin: 0;
+  padding: 0;
+}
+
+header {
+  background-color: var(--panel-bg);
+  padding: 15px 20px;
+  text-align: center;
+  border-bottom: 2px solid var(--color-highlight);
+}
+
+.container {
+  display: flex;
+  padding: 20px;
+  gap: 20px;
+  min-height: 85vh;
+}
+
+.panel {
+  background-color: var(--panel-bg);
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
+.panel h2,
+.panel h3 {
+  color: var(--text-light);
+  border-bottom: 1px solid #444;
+  padding-bottom: 10px;
+  margin-top: 0;
+  margin-bottom: 15px;
+}
+
+/* --- NUEVOS ESTILOS DE ESTRUCTURA Y CONTROL --- */
+
+.left-column {
+  flex: 1; /* Ocupa la mitad del espacio total */
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ips-monitor {
+  flex-grow: 1; /* Permite que el panel de monitoreo ocupe el espacio restante */
+}
+
+.automata-viz {
+  flex: 1; /* Ocupa la otra mitad del espacio total */
+}
+
+.control-panel h3 {
+  margin-bottom: 5px;
+}
+
+.input-group {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.input-group label {
+  margin-right: 10px;
+  font-weight: bold;
+}
+
+#ip-input {
+  flex-grow: 1;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #444;
+  background-color: #333;
+  color: var(--text-light);
+}
+
+.packet-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.packet-btn {
+  flex-grow: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 4px;
+  background-color: var(--color-highlight);
+  color: var(--bg-dark);
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.packet-btn:hover {
+  background-color: #00e0ff;
+}
+
+.ip-limit-info {
+  font-size: 14px;
+  color: #aaa;
+}
+
+#registered-ips-count {
+  font-weight: bold;
+  color: var(--color-accepted);
+}
+
+/* ... (Estilos del Log y Autómata - SIN CAMBIOS SIGNIFICATIVOS) ... */
+
+.ips-monitor .table-header,
+.ips-monitor .log-row {
+  display: flex;
+  padding: 8px 0;
+  font-size: 14px;
+  border-bottom: 1px dashed #3a3a3a;
+}
+
+.ips-monitor .table-header {
+  font-weight: bold;
+  color: var(--color-highlight);
+  border-bottom: 2px solid #555;
+  margin-bottom: 5px;
+}
+
+.ips-monitor .col-ip {
+  flex: 2;
+}
+.ips-monitor .col-estado-tcp,
+.ips-monitor .col-estado-ip,
+.ips-monitor .col-intentos {
+  flex: 1.5;
+  text-align: center;
+}
+.ips-monitor .col-accion {
+  flex: 2;
+  text-align: right;
+  font-weight: bold;
+}
+
+.log-row {
+  margin-top: 5px;
+  align-items: center;
+}
+
+.log-row .col-accion {
+  padding: 3px 6px;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.log-row.blocked {
+  background-color: rgba(217, 83, 79, 0.2); /* Fondo sutil rojo */
+  border-left: 5px solid var(--color-blocked);
+}
+.log-row.blocked .col-accion {
+  background-color: var(--color-blocked);
+  color: var(--text-light);
+}
+
+.log-row.accepted {
+  background-color: rgba(92, 184, 92, 0.2); /* Fondo sutil verde */
+  border-left: 5px solid var(--color-accepted);
+}
+.log-row.accepted .col-accion {
+  background-color: var(--color-accepted);
+  color: var(--text-light);
+}
+
+/* --- Estilos SVG --- */
+svg {
+  border: 1px solid #444;
+  border-radius: 5px;
+  background-color: #1a1a1a;
+}
+
+.node-circle {
+  fill: var(--node-color);
+  stroke: #888;
+  stroke-width: 2;
+  transition: all 0.3s ease-in-out;
+}
+
+.node-label {
+  fill: var(--text-light);
+  font-size: 14px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.edge-line {
+  stroke: var(--edge-color);
+  stroke-width: 2;
+  transition: all 0.3s ease-in-out;
+}
+
+.edge-label {
+  fill: var(--text-light);
+  font-size: 12px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* Estilos para el estado activo */
+.node-circle.active {
+  fill: var(--color-highlight);
+  stroke: var(--color-highlight);
+  box-shadow: 0 0 10px var(--color-highlight);
+}
+
+.edge-line.active {
+  stroke: var(--color-highlight);
+  stroke-width: 3;
+}
+
+.current-state-info {
+  font-size: 16px;
+  padding: 10px;
+  background-color: #222;
+  border-radius: 5px;
+  border: 1px solid #444;
+}
+
+.active-state {
+  color: var(--color-highlight);
+  font-weight: bold;
+  padding: 2px 5px;
+  background-color: rgba(0, 188, 212, 0.3);
+  border-radius: 3px;
+}
