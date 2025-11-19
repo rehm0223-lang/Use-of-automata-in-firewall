@@ -1,227 +1,196 @@
 :root {
-  --bg-dark: #1e1e1e;
-  --panel-bg: #2d2d2d;
-  --text-light: #f5f5f5;
-  --color-blocked: #d9534f; /* Rojo */
-  --color-accepted: #5cb85c; /* Verde */
-  --color-highlight: #00bcd4; /* Azul cian para resaltar */
-  --node-color: #555; /* Color por defecto de los nodos */
-  --edge-color: gray; /* Color por defecto de las flechas */
+  --color-primary: #007bff;
+  --color-secondary: #6c757d;
+  --color-success: #28a745;
+  --color-danger: #dc3545;
+  --color-warning: #ffc107;
+  --color-highlight: var(--color-success); /* Color para transiciones activas */
+  --color-blocked: var(
+    --color-danger
+  ); /* Color para transiciones bloqueadas/q5 */
+  --color-node-default: #333; /* Ajustado para fondo oscuro */
+  --color-node-border: var(--color-secondary);
 }
 
-/* ... (Estilos body, header, .container, .panel, .panel h2 - SIN CAMBIOS) ... */
-
 body {
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  background-color: var(--bg-dark);
-  color: var(--text-light);
+  font-family: Arial, sans-serif;
   margin: 0;
   padding: 0;
+  background-color: #000; /* FONDO NEGRO */
+  color: #eee; /* Color de texto CLARO para contraste */
 }
 
 header {
-  background-color: var(--panel-bg);
-  padding: 15px 20px;
+  background-color: var(--color-primary);
+  color: white;
+  padding: 15px 0;
   text-align: center;
-  border-bottom: 2px solid var(--color-highlight);
+  margin-bottom: 20px;
 }
 
 .container {
   display: flex;
-  padding: 20px;
-  gap: 20px;
-  min-height: 85vh;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.left-column {
+  flex: 1;
+  padding-right: 20px;
 }
 
 .panel {
-  background-color: var(--panel-bg);
-  padding: 15px;
+  background-color: #1a1a1a; /* Color de fondo oscuro para paneles */
   border-radius: 8px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); /* Sombra más visible en fondo oscuro */
+  padding: 20px;
+  margin-bottom: 20px;
 }
 
-.panel h2,
-.panel h3 {
-  color: var(--text-light);
-  border-bottom: 1px solid #444;
-  padding-bottom: 10px;
+.control-panel h3,
+.ips-monitor h2,
+.automata-viz h2 {
   margin-top: 0;
+  border-bottom: 2px solid #333; /* Borde de separación oscuro */
+  padding-bottom: 10px;
   margin-bottom: 15px;
-}
-
-/* --- NUEVOS ESTILOS DE ESTRUCTURA Y CONTROL --- */
-
-.left-column {
-  flex: 1; /* Ocupa la mitad del espacio total */
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.ips-monitor {
-  flex-grow: 1; /* Permite que el panel de monitoreo ocupe el espacio restante */
-}
-
-.automata-viz {
-  flex: 1; /* Ocupa la otra mitad del espacio total */
-}
-
-.control-panel h3 {
-  margin-bottom: 5px;
+  color: #fff; /* Asegurar que los títulos se vean */
 }
 
 .input-group {
-  display: flex;
-  align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 15px;
 }
 
 .input-group label {
-  margin-right: 10px;
+  display: block;
   font-weight: bold;
+  margin-bottom: 5px;
 }
 
-#ip-input {
-  flex-grow: 1;
-  padding: 8px;
+.input-group input[type="text"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #555; /* Borde de input oscuro */
   border-radius: 4px;
-  border: 1px solid #444;
-  background-color: #333;
-  color: var(--text-light);
+  box-sizing: border-box;
+  background-color: #222; /* Fondo de input oscuro */
+  color: #fff; /* Texto de input claro */
 }
 
 .packet-buttons {
   display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 15px;
+  flex-direction: column; /* Cambiado a columna para el botón único */
 }
 
-.packet-btn {
-  flex-grow: 1;
-  padding: 10px;
+.primary-btn {
+  background-color: var(--color-primary);
+  color: white;
   border: none;
+  padding: 10px 15px;
   border-radius: 4px;
-  background-color: var(--color-highlight);
-  color: var(--bg-dark);
-  font-weight: bold;
   cursor: pointer;
-  transition: background-color 0.2s;
+  font-size: 1em;
+  transition: background-color 0.3s;
 }
 
-.packet-btn:hover {
-  background-color: #00e0ff;
+.primary-btn:hover:not(:disabled) {
+  background-color: #0056b3;
+}
+
+.primary-btn:disabled {
+  background-color: var(--color-secondary);
+  cursor: not-allowed;
 }
 
 .ip-limit-info {
-  font-size: 14px;
-  color: #aaa;
+  font-size: 0.9em;
+  color: var(--color-secondary);
 }
 
-#registered-ips-count {
-  font-weight: bold;
-  color: var(--color-accepted);
-}
-
-/* ... (Estilos del Log y Autómata - SIN CAMBIOS SIGNIFICATIVOS) ... */
-
-.ips-monitor .table-header,
-.ips-monitor .log-row {
+/* --- Panel de Monitoreo --- */
+.table-header,
+.log-row {
   display: flex;
+  font-size: 0.9em;
   padding: 8px 0;
-  font-size: 14px;
-  border-bottom: 1px dashed #3a3a3a;
+  border-bottom: 1px dashed #333; /* Línea de división oscura */
 }
 
-.ips-monitor .table-header {
+.table-header {
   font-weight: bold;
-  color: var(--color-highlight);
-  border-bottom: 2px solid #555;
+  border-bottom: 2px solid #555; /* Borde de encabezado oscuro */
   margin-bottom: 5px;
 }
 
-.ips-monitor .col-ip {
-  flex: 2;
+.col-ip,
+.col-estado-tcp,
+.col-estado-ip,
+.col-intentos,
+.col-accion {
+  flex: 1;
+  text-align: center;
 }
-.ips-monitor .col-estado-tcp,
-.ips-monitor .col-estado-ip,
-.ips-monitor .col-intentos {
+
+.col-ip {
   flex: 1.5;
-  text-align: center;
-}
-.ips-monitor .col-accion {
-  flex: 2;
-  text-align: right;
-  font-weight: bold;
+  text-align: left;
 }
 
-.log-row {
-  margin-top: 5px;
-  align-items: center;
-}
-
-.log-row .col-accion {
-  padding: 3px 6px;
-  border-radius: 4px;
-  text-align: center;
+#traffic-log {
+  max-height: 400px;
+  overflow-y: auto;
 }
 
 .log-row.blocked {
-  background-color: rgba(217, 83, 79, 0.2); /* Fondo sutil rojo */
-  border-left: 5px solid var(--color-blocked);
-}
-.log-row.blocked .col-accion {
-  background-color: var(--color-blocked);
-  color: var(--text-light);
+  background-color: #4f2a33; /* Rojo/Granate oscuro para bloqueado */
+  color: #fff;
 }
 
 .log-row.accepted {
-  background-color: rgba(92, 184, 92, 0.2); /* Fondo sutil verde */
-  border-left: 5px solid var(--color-accepted);
-}
-.log-row.accepted .col-accion {
-  background-color: var(--color-accepted);
-  color: var(--text-light);
+  background-color: #2a4f33; /* Verde oscuro para aceptado */
+  color: #fff;
 }
 
-/* --- Estilos SVG --- */
-svg {
-  border: 1px solid #444;
-  border-radius: 5px;
-  background-color: #1a1a1a;
+/* --- Visualización del Autómata (SVG) --- */
+#automata-graph {
+  text-align: center;
+  margin: 20px 0;
 }
 
 .node-circle {
-  fill: var(--node-color);
-  stroke: #888;
+  fill: var(--color-node-default);
+  stroke: var(--color-node-border);
   stroke-width: 2;
-  transition: all 0.3s ease-in-out;
+  transition: fill 0.3s, stroke 0.3s;
+}
+
+.node-circle.active {
+  fill: var(--color-highlight);
+  stroke: var(--color-highlight);
+  stroke-width: 3;
+}
+
+.node-circle.blocked-node {
+  fill: var(--color-blocked);
+  stroke: var(--color-blocked);
+  stroke-width: 3;
 }
 
 .node-label {
-  fill: var(--text-light);
-  font-size: 14px;
+  font-weight: bold;
+  fill: #fff; /* Etiqueta de nodo clara */
   text-anchor: middle;
   pointer-events: none;
 }
 
 .edge-line {
-  stroke: var(--edge-color);
+  stroke: gray;
   stroke-width: 2;
-  transition: all 0.3s ease-in-out;
-}
-
-.edge-label {
-  fill: var(--text-light);
-  font-size: 12px;
-  text-anchor: middle;
-  pointer-events: none;
-}
-
-/* Estilos para el estado activo */
-.node-circle.active {
-  fill: var(--color-highlight);
-  stroke: var(--color-highlight);
-  box-shadow: 0 0 10px var(--color-highlight);
+  fill: none;
+  transition: stroke 0.3s, stroke-width 0.3s;
 }
 
 .edge-line.active {
@@ -229,264 +198,37 @@ svg {
   stroke-width: 3;
 }
 
-.current-state-info {
-  font-size: 16px;
-  padding: 10px;
-  background-color: #222;
-  border-radius: 5px;
-  border: 1px solid #444;
-}
-
-.active-state {
-  color: var(--color-highlight);
-  font-weight: bold;
-  padding: 2px 5px;
-  background-color: rgba(0, 188, 212, 0.3);
-  border-radius: 3px;
-}
-:root {
-  --bg-dark: #1e1e1e;
-  --panel-bg: #2d2d2d;
-  --text-light: #f5f5f5;
-  --color-blocked: #d9534f; /* Rojo */
-  --color-accepted: #5cb85c; /* Verde */
-  --color-highlight: #00bcd4; /* Azul cian para resaltar */
-  --node-color: #555; /* Color por defecto de los nodos */
-  --edge-color: gray; /* Color por defecto de las flechas */
-}
-
-/* ... (Estilos body, header, .container, .panel, .panel h2 - SIN CAMBIOS) ... */
-
-body {
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  background-color: var(--bg-dark);
-  color: var(--text-light);
-  margin: 0;
-  padding: 0;
-}
-
-header {
-  background-color: var(--panel-bg);
-  padding: 15px 20px;
-  text-align: center;
-  border-bottom: 2px solid var(--color-highlight);
-}
-
-.container {
-  display: flex;
-  padding: 20px;
-  gap: 20px;
-  min-height: 85vh;
-}
-
-.panel {
-  background-color: var(--panel-bg);
-  padding: 15px;
-  border-radius: 8px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
-}
-
-.panel h2,
-.panel h3 {
-  color: var(--text-light);
-  border-bottom: 1px solid #444;
-  padding-bottom: 10px;
-  margin-top: 0;
-  margin-bottom: 15px;
-}
-
-/* --- NUEVOS ESTILOS DE ESTRUCTURA Y CONTROL --- */
-
-.left-column {
-  flex: 1; /* Ocupa la mitad del espacio total */
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.ips-monitor {
-  flex-grow: 1; /* Permite que el panel de monitoreo ocupe el espacio restante */
-}
-
-.automata-viz {
-  flex: 1; /* Ocupa la otra mitad del espacio total */
-}
-
-.control-panel h3 {
-  margin-bottom: 5px;
-}
-
-.input-group {
-  display: flex;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.input-group label {
-  margin-right: 10px;
-  font-weight: bold;
-}
-
-#ip-input {
-  flex-grow: 1;
-  padding: 8px;
-  border-radius: 4px;
-  border: 1px solid #444;
-  background-color: #333;
-  color: var(--text-light);
-}
-
-.packet-buttons {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.packet-btn {
-  flex-grow: 1;
-  padding: 10px;
-  border: none;
-  border-radius: 4px;
-  background-color: var(--color-highlight);
-  color: var(--bg-dark);
-  font-weight: bold;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.packet-btn:hover {
-  background-color: #00e0ff;
-}
-
-.ip-limit-info {
-  font-size: 14px;
-  color: #aaa;
-}
-
-#registered-ips-count {
-  font-weight: bold;
-  color: var(--color-accepted);
-}
-
-/* ... (Estilos del Log y Autómata - SIN CAMBIOS SIGNIFICATIVOS) ... */
-
-.ips-monitor .table-header,
-.ips-monitor .log-row {
-  display: flex;
-  padding: 8px 0;
-  font-size: 14px;
-  border-bottom: 1px dashed #3a3a3a;
-}
-
-.ips-monitor .table-header {
-  font-weight: bold;
-  color: var(--color-highlight);
-  border-bottom: 2px solid #555;
-  margin-bottom: 5px;
-}
-
-.ips-monitor .col-ip {
-  flex: 2;
-}
-.ips-monitor .col-estado-tcp,
-.ips-monitor .col-estado-ip,
-.ips-monitor .col-intentos {
-  flex: 1.5;
-  text-align: center;
-}
-.ips-monitor .col-accion {
-  flex: 2;
-  text-align: right;
-  font-weight: bold;
-}
-
-.log-row {
-  margin-top: 5px;
-  align-items: center;
-}
-
-.log-row .col-accion {
-  padding: 3px 6px;
-  border-radius: 4px;
-  text-align: center;
-}
-
-.log-row.blocked {
-  background-color: rgba(217, 83, 79, 0.2); /* Fondo sutil rojo */
-  border-left: 5px solid var(--color-blocked);
-}
-.log-row.blocked .col-accion {
-  background-color: var(--color-blocked);
-  color: var(--text-light);
-}
-
-.log-row.accepted {
-  background-color: rgba(92, 184, 92, 0.2); /* Fondo sutil verde */
-  border-left: 5px solid var(--color-accepted);
-}
-.log-row.accepted .col-accion {
-  background-color: var(--color-accepted);
-  color: var(--text-light);
-}
-
-/* --- Estilos SVG --- */
-svg {
-  border: 1px solid #444;
-  border-radius: 5px;
-  background-color: #1a1a1a;
-}
-
-.node-circle {
-  fill: var(--node-color);
-  stroke: #888;
-  stroke-width: 2;
-  transition: all 0.3s ease-in-out;
-}
-
-.node-label {
-  fill: var(--text-light);
-  font-size: 14px;
-  text-anchor: middle;
-  pointer-events: none;
-}
-
-.edge-line {
-  stroke: var(--edge-color);
-  stroke-width: 2;
-  transition: all 0.3s ease-in-out;
-}
-
 .edge-label {
-  fill: var(--text-light);
-  font-size: 12px;
-  text-anchor: middle;
+  font-size: 0.8em;
+  fill: #eee; /* Etiqueta de arista clara */
   pointer-events: none;
 }
 
-/* Estilos para el estado activo */
-.node-circle.active {
-  fill: var(--color-highlight);
-  stroke: var(--color-highlight);
-  box-shadow: 0 0 10px var(--color-highlight);
-}
-
-.edge-line.active {
-  stroke: var(--color-highlight);
+/* Para etiquetas de rechazo/bloqueo a q5 */
+.edge-line[data-to="q5"].active {
+  stroke: var(--color-blocked);
   stroke-width: 3;
 }
 
+.loop-path {
+  transition: stroke 0.3s, stroke-width 0.3s;
+}
+
 .current-state-info {
-  font-size: 16px;
+  margin-top: 15px;
+  font-size: 1.1em;
+  font-weight: bold;
   padding: 10px;
-  background-color: #222;
-  border-radius: 5px;
-  border: 1px solid #444;
+  border: 1px solid #555; /* Borde de info de estado oscuro */
+  border-radius: 4px;
 }
 
 .active-state {
   color: var(--color-highlight);
-  font-weight: bold;
-  padding: 2px 5px;
-  background-color: rgba(0, 188, 212, 0.3);
-  border-radius: 3px;
+  font-size: 1.2em;
+}
+
+.blocked-state {
+  color: var(--color-blocked);
+  font-size: 1.2em;
 }

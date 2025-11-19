@@ -2,10 +2,23 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- Referencias de Elementos ---
   const trafficLog = document.getElementById("traffic-log");
   const ipInput = document.getElementById("ip-input");
-  const packetButtons = document.querySelectorAll(".packet-btn");
   const registeredIpsCountElement = document.getElementById(
     "registered-ips-count"
-  ); // Autómata Display Elements
+  );
+  const fullSequenceButton = document.getElementById("full-sequence-btn");
+
+  // --- NUEVA REFERENCIA: Botón de fallo específico ---
+  const failureSequenceButton = document.createElement("button");
+  failureSequenceButton.id = "failure-sequence-btn";
+  failureSequenceButton.className = "primary-btn";
+  failureSequenceButton.textContent =
+    "Simular Fallo: SYN -> ACK -> 3x Fallo -> q5";
+
+  // Añadir el nuevo botón de fallo al DOM
+  const packetButtonsContainer = document.querySelector(".packet-buttons");
+  if (packetButtonsContainer) {
+    packetButtonsContainer.appendChild(failureSequenceButton);
+  }
 
   const currentIpElement = document.getElementById("current-ip");
   const currentStateElement = document.getElementById("current-state");
@@ -13,109 +26,177 @@ document.addEventListener("DOMContentLoaded", () => {
     "current-description"
   );
   const allNodes = document.querySelectorAll(".node-circle");
-  const allEdges = document.querySelectorAll(".edge-line"); // --- Configuración y Estado --- // LISTA BLANCA DE IPS PERMITIDAS
+  const allEdges = document.querySelectorAll(".edge-line");
+  const allLoopPaths = document.querySelectorAll(".loop-path"); // --- Configuración y Estado --- // LISTA BLANCA DE IPS PERMITIDAS (Añadida 192.168.1.24 para la prueba)
 
-  const ALLOWED_IPS = ["192.168.1.10", "192.168.1.12", "192.168.1.20"];
-  const MAX_REGISTERED_IPS = ALLOWED_IPS.length; // Máximo 3 IPs
+  const ALLOWED_IPS = [
+    "192.168.1.10",
+    "192.168.1.12",
+    "192.168.1.20",
+    "192.168.1.24",
+  ];
+  const MAX_REGISTERED_IPS = ALLOWED_IPS.length;
 
-  let registeredIPs = []; // Almacenará las IPs permitidas una vez que envíen tráfico.
-  let currentMonitoredIP = null; // La IP cuya actividad se muestra en el autómata // Estructura del Autómata (mejorada con descripciones)
+  let registeredIPs = [];
+  let currentMonitoredIP = null;
 
   const tcpAutomata = {
-    q0: { SYN: { nextState: "q1", description: "SYN_SENT" } }, // Inicial -> SYN_RECEIVED
+    q0: {
+      SYN: { nextState: "q1", description: "SYN_SENT" },
+      ACK: { nextState: "q5", description: "RECHAZADO: ACK inesperado" },
+      DATA: { nextState: "q5", description: "RECHAZADO: DATA inesperado" },
+      FIN: { nextState: "q5", description: "RECHAZADO: FIN inesperado" },
+    },
     q1: {
       ACK: { nextState: "q2", description: "ESTABLISHED" },
       FIN: { nextState: "q4", description: "CLOSE_WAIT_CLIENT" },
-    }, // SYN_RECEIVED -> ESTABLISHED o FIN_WAIT
+      SYN: { nextState: "q5", description: "RECHAZADO: SYN Duplicado" },
+      DATA: { nextState: "q5", description: "RECHAZADO: DATA en SYN_SENT" },
+    },
     q2: {
       DATA: { nextState: "q3", description: "DATA_TRANSFER" },
       FIN: { nextState: "q4", description: "CLOSE_WAIT_SERVER" },
-    }, // ESTABLISHED -> DATA o FIN_WAIT
+      SYN: { nextState: "q5", description: "RECHAZADO: SYN inesperado" },
+      ACK: { nextState: "q5", description: "RECHAZADO: ACK Duplicado" },
+    },
     q3: {
       DATA: { nextState: "q3", description: "DATA_TRANSFER" },
       FIN: { nextState: "q4", description: "FIN_WAIT_2" },
-    }, // DATA -> DATA o FIN
-    q4: { ACK: { nextState: "q0", description: "CLOSED" } }, // CLOSE_WAIT -> CLOSED
-  }; // Estado de las conexiones
+      SYN: { nextState: "q5", description: "RECHAZADO: SYN inesperado" },
+      ACK: { nextState: "q5", description: "RECHAZADO: ACK inesperado" },
+    },
+    q4: {
+      ACK: { nextState: "q0", description: "CLOSED" },
+      SYN: { nextState: "q5", description: "RECHAZADO: SYN inesperado" },
+      DATA: { nextState: "q5", description: "RECHAZADO: DATA inesperado" },
+      FIN: { nextState: "q5", description: "RECHAZADO: FIN Duplicado" },
+    },
+    q5: {
+      // El estado q5 es el estado final de rechazo/trampa.
+      SYN: { nextState: "q5", description: "BLOQUEADO (Permanente)" },
+      ACK: { nextState: "q5", description: "BLOQUEADO (Permanente)" },
+      DATA: { nextState: "q5", description: "BLOQUEADO (Permanente)" },
+      FIN: { nextState: "q5", description: "BLOQUEADO (Permanente)" },
+    },
+  };
 
-  let activeConnections = {}; // --- Funciones de Utilidad ---
+  let activeConnections = {};
 
   function isValidIP(ip) {
-    // Regex simple para validar formato IPv4 (ej: 192.168.1.1)
     return /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip);
   }
-  /**
-   * Resalta el nodo y la transición activa en el SVG.
-   * @param {string} fromState El estado de origen.
-   * @param {string} toState El estado de destino.
-   * @param {string} packet El paquete TCP.
-   */
 
   function highlightAutomata(fromState, toState, packet) {
-    // Limpiar resaltado previo
+    // Limpiar resaltado previo (sin cambios)
     allNodes.forEach((node) => node.classList.remove("active"));
     allEdges.forEach((edge) => {
       edge.classList.remove("active");
       edge.setAttribute("marker-end", "url(#arrowhead)");
+      if (edge.dataset.to === "q5") {
+        // Asegura que las flechas de rechazo siempre usen el color de bloqueo
+        edge.setAttribute("marker-end", "url(#arrowhead-blocked)");
+      }
     });
-    document.querySelectorAll(".loop-path").forEach((loop) => {
+    allLoopPaths.forEach((loop) => {
       loop.style.stroke = "gray";
       loop.style.strokeWidth = "2";
-    }); // Resaltar el nodo actual (destino)
+    }); // Resaltar el nodo actual (destino) solo si no se ha cerrado completamente (q0)
 
-    const activeNode = document.getElementById(`${toState}-node`);
-    if (activeNode) {
-      activeNode.classList.add("active");
+    if (toState !== "q0" || fromState === "q0") {
+      const activeNode = document.getElementById(`${toState}-node`);
+      if (activeNode) {
+        activeNode.classList.add("active");
+      }
     } // Resaltar la transición (línea)
 
     const activeEdge = Array.from(allEdges).find(
       (edge) =>
         edge.dataset.from === fromState &&
-        edge.dataset.to === toState &&
-        edge.dataset.packet === packet
-    );
+        (edge.dataset.to === toState ||
+          (toState === "q5" && edge.dataset.to === "q5")) &&
+        (edge.dataset.packet === packet || edge.dataset.packet === "OTHER")
+    ); // CASO ESPECIAL: Si la transición es a q5 y no es un paquete TCP válido, usamos la flecha OTHER
 
-    if (activeEdge) {
+    if (toState === "q5" && activeEdge) {
+      activeEdge.classList.add("active");
+      activeEdge.setAttribute("marker-end", "url(#arrowhead-blocked)");
+    } else if (activeEdge) {
       activeEdge.classList.add("active");
       activeEdge.setAttribute("marker-end", "url(#arrowhead-active)");
-    } // Caso especial para el loop q3 -> q3
+    } // Caso especial para el loop (sin cambios significativos)
 
-    const loopEdge = document.querySelector(
-      `.loop-path[data-from="${fromState}"][data-to="${toState}"][data-packet="${packet}"]`
+    const loopEdge = Array.from(allLoopPaths).find(
+      (loop) =>
+        loop.dataset.from === fromState &&
+        loop.dataset.to === toState &&
+        (loop.dataset.packet === packet || loop.dataset.packet === "ALL")
     );
     if (loopEdge) {
-      loopEdge.style.stroke = "var(--color-highlight)";
-      loopEdge.style.strokeWidth = "3";
+      if (fromState === "q5") {
+        loopEdge.style.stroke = "var(--color-blocked)";
+        loopEdge.style.strokeWidth = "3";
+      } else {
+        loopEdge.style.stroke = "var(--color-highlight)";
+        loopEdge.style.strokeWidth = "3";
+      }
+    } // Limpiar/Establecer el estilo del nodo q5
+
+    const q5Node = document.getElementById("q5-node");
+    if (q5Node) {
+      if (toState === "q5") {
+        q5Node.classList.add("blocked-node"); // Nuevo estilo de nodo bloqueado
+      } else {
+        q5Node.classList.remove("blocked-node");
+      }
     }
   }
-  /**
-   * Procesa un paquete TCP para una IP dada.
-   * @param {string} ip La IP origen.
-   * @param {string} packet El paquete TCP (SYN, ACK, DATA, FIN).
-   */
 
-  function processPacket(ip, packet) {
-    // CAMBIO 1: Modificar la validación de formato de IP para no mostrar alert
+  function processPacket(ip, packet, isFullSequence = false) {
     if (!isValidIP(ip)) {
-      // Ya no usamos alert, simplemente retornamos para no procesar el paquete inválido
       console.error("Formato de IP inválido ingresado:", ip);
       return;
     }
 
     let isNewIP = !activeConnections.hasOwnProperty(ip);
     let action = "ACEPTADO";
-    let isBlocked = false;
+    let isPermanentlyBlocked = false;
     let fromState = "q0";
     let toState = "q0";
-    let description = "IP no permitida"; // 1. Verificar la Lista Blanca (Permitir solo .10, .12, .20)
+    let description = "Esperando SYN"; // 1. Verificar la Lista Blanca
 
     if (!ALLOWED_IPS.includes(ip)) {
-      action = "DENEGADO";
-      isBlocked = true;
-      toState = "q0";
-      description = "DENEGADO: IP no autorizada"; // No creamos una conexión en activeConnections
+      // Si la IP no está permitida, se va directamente a q5 y se bloquea.
+      action = "BLOQUEADO";
+      isPermanentlyBlocked = true;
+      fromState = isNewIP ? "q0" : activeConnections[ip]?.state || "q0";
+      toState = "q5";
+      description = "BLOQUEADO: IP no autorizada";
+
+      activeConnections[ip] = {
+        state: "q5",
+        attempts: 3,
+        description: description,
+      };
+
+      if (isFullSequence) {
+        const logPacket = isNewIP ? "INITIAL_CHECK" : packet;
+        logTraffic(ip, logPacket, action, activeConnections[ip]);
+        if (ip === currentMonitoredIP) {
+          updateAutomataMonitor(
+            ip,
+            activeConnections[ip],
+            fromState,
+            toState,
+            "OTHER",
+            action
+          );
+        }
+        return activeConnections[ip];
+      }
     } else {
-      // IP permitida, procesar la conexión
+      // --- LÓGICA PARA IP PERMITIDA (Permitir el procesamiento del paquete) ---
+
+      // IP permitida, asegurar la conexión en activeConnections
       if (isNewIP) {
         registeredIPs.push(ip);
         activeConnections[ip] = {
@@ -130,111 +211,404 @@ document.addEventListener("DOMContentLoaded", () => {
       let connection = activeConnections[ip];
       fromState = connection.state;
       toState = connection.state;
-      description = connection.description; // 2. Simular la transición de estado (Firewall AFD)
+      description = connection.description;
+      let finalStateBeforeLog = ""; // Usado para el log si la conexión se cierra. // 2. Simular la transición de estado (Firewall AFD)
 
       const transition =
         tcpAutomata[connection.state] && tcpAutomata[connection.state][packet];
 
-      if (transition) {
-        // Transición Válida según el Autómata
+      if (transition && transition.nextState !== "q5") {
+        // Transición Válida/Normal
         connection.state = transition.nextState;
         connection.description = transition.description;
         connection.attempts = 0;
         toState = connection.state;
-        description = connection.description;
-      } else {
-        // Transición No Válida (Ataque/Paquete inesperado)
-        if (connection.attempts < 3) {
-          // Simular un intento fallido (Ataque DoS simple)
-          connection.attempts++;
-          action = "FALLO";
-          description = `Intento ${connection.attempts} de ataque en estado '${fromState}'`;
+        description = connection.description; // AÑADIDO: Lógica para la limpieza de la conexión
 
-          if (connection.attempts >= 3) {
-            // Bloqueo definitivo
-            action = "BLOQUEADO";
-            isBlocked = true;
-            description = "BLOQUEADO por superar límite de fallos";
+        if (toState === "q0" && packet === "ACK") {
+          // ⭐️ LÓGICA DE LIMPIEZA AL COMPLETAR LA SECUENCIA FIN -> ACK -> q0
+          // Guardamos el estado final antes de la limpieza para el log/monitor
+          finalStateBeforeLog = "CLOSED";
+
+          delete activeConnections[ip];
+          const index = registeredIPs.indexOf(ip);
+          if (index > -1) {
+            registeredIPs.splice(index, 1);
           }
-        } else {
-          // Ya estaba bloqueado
-          action = "BLOQUEADO";
-          isBlocked = true;
+          registeredIpsCountElement.textContent = registeredIPs.length; // La conexión ya no existe en activeConnections
+
+          return {
+            state: finalStateBeforeLog,
+            attempts: 0,
+            description: "Conexión Cerrada Exitosamente",
+            fromState: fromState,
+            toState: toState, // q0
+            packet: packet,
+            action: action,
+          };
         }
-        toState = fromState; // El estado no cambia si la transición es inválida
+      } else if (transition && transition.nextState === "q5") {
+        // Transición Válida (Lleva al estado de Rechazo q5)
+        connection.state = "q5";
+        connection.description = transition.description;
+        connection.attempts = 3;
+        action = "RECHAZADO";
+        isPermanentlyBlocked = true;
+        toState = "q5";
+        description = connection.description;
+      } else if (connection.state === "q5") {
+        // Si ya está en q5, permanece en q5
+        action = "RECHAZADO";
+        isPermanentlyBlocked = true;
+        toState = "q5";
+        description = "BLOQUEADO (Permanente)";
+      } else {
+        // Transición No Válida (Paquete inesperado)
+        connection.attempts++;
+        action = "FALLO";
+        description = `Intento ${connection.attempts} de ataque en estado '${fromState}'`;
+        toState = fromState; // El estado no cambia
+
+        if (connection.attempts >= 3) {
+          // Bloqueo definitivo (¡Transición a q5 por límite de fallos!)
+          connection.state = "q5";
+          action = "BLOQUEADO";
+          isPermanentlyBlocked = true;
+          description = "BLOQUEADO: Superó límite de fallos";
+          toState = "q5";
+        }
       }
     } // Fin del bloque 'IP permitida' // 3. Crear y mostrar la nueva fila en el panel de monitoreo
 
-    const logRow = document.createElement("div"); // Clase 'accepted' solo si es 'ACEPTADO', 'blocked' si es 'BLOQUEADO' o 'DENEGADO'
-    const rowClass = isBlocked
-      ? "blocked"
-      : action === "ACEPTADO"
-      ? "accepted"
-      : ""; // Usamos q0 si fue una IP no permitida (DENIED), o el estado actual de la conexión.
+    const connectionInfo = activeConnections[ip] || {
+      state: toState, // Usa toState para el estado final en caso de bloqueo inmediato.
+      attempts: 3,
+      description: description,
+    };
+    logTraffic(ip, packet, action, connectionInfo); // 4. Actualizar el estado del autómata si es la IP monitoreada
 
-    const stateToShow = isBlocked && !ALLOWED_IPS.includes(ip) ? "q0" : toState;
+    if (ip === currentMonitoredIP) {
+      updateAutomataMonitor(
+        ip,
+        connectionInfo,
+        fromState,
+        toState,
+        packet,
+        action
+      );
+    }
+
+    return activeConnections[ip] || connectionInfo; // Retornar el estado para la secuencia completa (incluye el caso q5 inmediato)
+  }
+
+  function logTraffic(ip, packet, action, connectionInfo) {
+    const logRow = document.createElement("div");
+    let displayState = connectionInfo.state;
+    let displayAction = action; // Si la conexión se cerró (manejado por el retorno especial en processPacket), // se asegura el estado final para el log.
+
+    if (connectionInfo.state === "CLOSED") {
+      displayState = "q0 (CLOSED)";
+      displayAction = "CERRADA";
+    }
+
+    const rowClass =
+      action === "BLOQUEADO" || action === "RECHAZADO" || action === "FALLO"
+        ? "blocked"
+        : action === "ACEPTADO"
+        ? "accepted"
+        : "";
 
     logRow.className = `log-row ${rowClass}`;
     logRow.innerHTML = `
-            <span class="col-ip">${ip}</span>
-            <span class="col-estado-tcp">${packet}</span>
-            <span class="col-estado-ip">${stateToShow}</span>
-            <span class="col-intentos">${
-      ALLOWED_IPS.includes(ip) ? activeConnections[ip].attempts : 0
-    }</span>
-            <span class="col-accion">**${action}**</span>
-        `; // Añadir al inicio del log
+        <span class="col-ip">${ip}</span>
+        <span class="col-estado-tcp">${packet}</span>
+        <span class="col-estado-ip">${displayState}</span>
+        <span class="col-intentos">${connectionInfo.attempts}</span>
+        <span class="col-accion">**${displayAction}**</span>
+      `;
 
     if (trafficLog.children.length > 15) {
       trafficLog.removeChild(trafficLog.lastChild);
     }
-    trafficLog.prepend(logRow); // 4. Actualizar el estado del autómata si es la IP monitoreada
+    trafficLog.prepend(logRow);
+    trafficLog.scrollTop = 0; // Asegura que se vea el último log
+  }
 
-    if (ip === currentMonitoredIP) {
-      currentIpElement.textContent = ip;
-      currentStateElement.textContent = stateToShow;
-      currentDescriptionElement.textContent = description; // Solo resaltamos la transición si la IP fue aceptada y la acción fue ACEPTADO
+  function updateAutomataMonitor(
+    ip,
+    connectionInfo,
+    fromState,
+    toState,
+    packet,
+    action
+  ) {
+    let displayState = connectionInfo.state;
+    let displayDescription = connectionInfo.description;
+    let actualToState = toState;
+    let actualFromState = fromState;
 
-      if (!isBlocked && action === "ACEPTADO") {
-        highlightAutomata(fromState, toState, packet);
+    if (connectionInfo.state === "CLOSED") {
+      // Si la conexión se cerró, ajustamos lo que se muestra en el monitor.
+      displayState = "q0";
+      displayDescription = "Conexión Cerrada Exitosamente. IP liberada."; // Forzamos el autómata a mostrar la transición final (q4 -> q0)
+      actualToState = "q0";
+      actualFromState = "q4";
+      highlightAutomata(actualFromState, actualToState, packet); // Además, movemos el monitoreo al estado inicial de 'ninguna IP'
+      currentMonitoredIP = null;
+      ip = "NINGUNA IP";
+    } else {
+      if (
+        action === "ACEPTADO" ||
+        action === "RECHAZADO" ||
+        action === "BLOQUEADO"
+      ) {
+        // Resaltar la transición normal, de rechazo por autómata, o de bloqueo por lista blanca/fallos
+        const transitionPacket =
+          fromState === "q0" && toState === "q5" && !ALLOWED_IPS.includes(ip)
+            ? "OTHER" // Bloqueo por lista blanca (se usa la etiqueta 'OTHER' en el SVG)
+            : fromState !== toState || fromState === "q3" || fromState === "q5"
+            ? packet // Transición real (incluye loops en q3 y q5)
+            : ""; // Si es fallo (fromState === toState) y no es loop, no hay transición de línea.
+        highlightAutomata(fromState, toState, transitionPacket);
       } else {
-        // Si fue bloqueo/fallo (incluyendo DENEGADO), solo resaltamos el nodo actual (q0 si fue denegada, o el estado de fallo si es registrada)
-        highlightAutomata(stateToShow, stateToShow, "");
+        // Si fue fallo, solo se resalta el nodo actual
+        highlightAutomata(fromState, fromState, "");
       }
     }
-  } // --- Inicialización y Event Listeners --- // Inicializar el autómata al estado q0
+
+    currentIpElement.textContent = ip;
+    currentStateElement.textContent = displayState;
+    currentStateElement.className = `active-state ${
+      displayState === "q5" ? "blocked-state" : "active-state"
+    }`;
+    currentDescriptionElement.textContent = displayDescription;
+  } // --- NUEVA LÓGICA DE BOTÓN ÚNICO ---
+
+  async function runFullSequence() {
+    const ip = ipInput.value.trim();
+    if (!isValidIP(ip)) {
+      alert("Por favor, introduce una dirección IP válida.");
+      return;
+    } // Deshabilitar botón durante la ejecución
+
+    fullSequenceButton.disabled = true;
+    fullSequenceButton.textContent = "Simulando...";
+    failureSequenceButton.disabled = true; // Deshabilitar el otro botón // Asegurarse de que esta sea la IP monitoreada antes de la secuencia.
+
+    currentMonitoredIP = ip; // Forzar el monitoreo al estado inicial si la IP no estaba activa
+
+    if (!activeConnections.hasOwnProperty(ip)) {
+      updateAutomataMonitor(
+        ip,
+        { state: "q0", attempts: 0, description: "Esperando SYN" },
+        "q0",
+        "q0",
+        "",
+        "INIT"
+      );
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    } // 1. Verificar la IP (la IP no permitida es bloqueada en el primer paso) // NOTA: Se usa un paquete dummy ('INITIAL_CHECK') para el caso de IPs no permitidas.
+
+    let currentState =
+      activeConnections[ip] || processPacket(ip, "INITIAL_CHECK", true); // Si la IP no está permitida, currentState.state será 'q5' y la ejecución se detiene.
+
+    if (
+      currentState &&
+      currentState.state === "q5" &&
+      !ALLOWED_IPS.includes(ip)
+    ) {
+      // Si la IP fue bloqueada por no estar en la lista blanca, el processPacket ya lo manejó en el log y el monitor
+      fullSequenceButton.disabled = false;
+      failureSequenceButton.disabled = false;
+      fullSequenceButton.textContent =
+        "Simular Secuencia Completa TCP (SYN -> ACK -> DATA -> FIN -> ACK)";
+      return;
+    } // Si es válida, ejecuta la secuencia completa: SYN -> ACK -> DATA -> FIN -> ACK
+
+    const sequence = ["SYN", "ACK", "DATA", "FIN", "ACK"]; // Reinicia la conexión si la secuencia es exitosa o si se bloquea por fallo
+
+    let sequenceFinished = false; // Usar un bucle para procesar cada paquete
+
+    for (const packet of sequence) {
+      // Pequeña pausa para que se vea la animación si es la IP monitoreada
+      await new Promise((resolve) => setTimeout(resolve, 500)); // Procesa el paquete actual
+
+      const result = processPacket(ip, packet, true);
+      currentState = result; // ⭐️ Si processPacket retorna un objeto con estado 'CLOSED', fue la transición final (q4->q0).
+
+      if (currentState.state === "CLOSED") {
+        console.log(
+          `Secuencia completa finalizada: Conexión Cerrada (ACK de FIN)`
+        ); // Actualizamos el monitor por última vez (caso especial para CLOSED)
+        updateAutomataMonitor(
+          ip,
+          currentState,
+          currentState.fromState,
+          currentState.toState,
+          currentState.packet,
+          currentState.action
+        );
+        sequenceFinished = true;
+        break; // Detener la secuencia
+      } // Si el estado es q5 (bloqueado por secuencia incorrecta o límite de fallos), se detiene la ejecución
+
+      if (currentState.state === "q5") {
+        console.log(
+          `Secuencia completa detenida: Bloqueado en estado: ${packet}`
+        );
+        sequenceFinished = true;
+        break;
+      }
+    } // Pequeña pausa final para visualizar el último estado
+
+    await new Promise((resolve) => setTimeout(resolve, 500)); // Volver a habilitar el botón
+
+    fullSequenceButton.disabled = false;
+    failureSequenceButton.disabled = false;
+    fullSequenceButton.textContent =
+      "Simular Secuencia Completa TCP (SYN -> ACK -> DATA -> FIN -> ACK)"; // Si la secuencia terminó y la conexión fue cerrada, movemos el foco al estado inicial si no hay más conexiones activas
+
+    if (sequenceFinished && currentState.state === "CLOSED") {
+      currentMonitoredIP = null; // Detener el monitoreo de esta IP
+      ipInput.value = ""; // Limpiar el input para un nuevo monitoreo
+      highlightAutomata("q0", "q0", ""); // Volver al estado inicial de visualización
+      currentIpElement.textContent = "NINGUNA IP";
+      currentStateElement.textContent = "q0";
+      currentStateElement.className = "active-state";
+      currentDescriptionElement.textContent = "Esperando conexión SYN (q0)";
+    }
+  }
+
+  // --- NUEVA FUNCIÓN PARA LA SIMULACIÓN DE FALLO ESPECÍFICO ---
+
+  async function runSpecificFailure(ip) {
+    if (!isValidIP(ip)) {
+      alert("Por favor, introduce una dirección IP válida.");
+      return;
+    }
+
+    if (!ALLOWED_IPS.includes(ip)) {
+      alert(
+        "Error: La IP debe estar en la lista de permitidas para avanzar a q2. Agregue 192.168.1.24 a la lista."
+      );
+      return;
+    }
+
+    // Deshabilitar botones durante la ejecución
+    failureSequenceButton.disabled = true;
+    fullSequenceButton.disabled = true;
+    failureSequenceButton.textContent = "Simulando Fallo...";
+
+    currentMonitoredIP = ip;
+    let currentState;
+
+    // Limpiar o inicializar el estado
+    if (activeConnections[ip]) {
+      delete activeConnections[ip];
+      const index = registeredIPs.indexOf(ip);
+      if (index > -1) {
+        registeredIPs.splice(index, 1);
+      }
+    }
+    registeredIpsCountElement.textContent = registeredIPs.length;
+
+    updateAutomataMonitor(
+      ip,
+      { state: "q0", attempts: 0, description: "Esperando SYN" },
+      "q0",
+      "q0",
+      "",
+      "INIT"
+    );
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    // 1. SYN (q0 -> q1)
+    currentState = processPacket(ip, "SYN", true);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    // 2. ACK (q1 -> q2)
+    currentState = processPacket(ip, "ACK", true);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    if (currentState.state !== "q2") {
+      console.error("No se pudo alcanzar el estado q2.");
+      // Si falla en los pasos iniciales, se deshabilita
+      failureSequenceButton.disabled = false;
+      fullSequenceButton.disabled = false;
+      failureSequenceButton.textContent =
+        "Simular Fallo: SYN -> ACK -> 3x Fallo -> q5";
+      return;
+    }
+
+    // 3. Simular Fallos: 3 paquetes SYN inesperados (para ir a q5)
+    console.log(`IP ${ip} en estado q2. Iniciando 3 fallos.`);
+
+    const failureSequence = ["SYN", "SYN", "SYN"]; // SYN lleva a q5 desde q2
+
+    for (const packet of failureSequence) {
+      if (currentState.state === "q5") break; // Si ya fue bloqueado, parar
+
+      // Usamos processPacket, que manejará el conteo de intentos o la transición directa a q5
+      currentState = processPacket(ip, packet, true);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+
+    // El estado final debería ser q5
+    if (currentState.state === "q5") {
+      console.log(`Simulación de Fallo completada. IP ${ip} BLOQUEADA en q5.`);
+    } else {
+      console.warn(`Simulación de Fallo finalizada. IP ${ip} no alcanzó q5.`);
+    }
+
+    // Volver a habilitar el botón
+    failureSequenceButton.disabled = false;
+    fullSequenceButton.disabled = false;
+    failureSequenceButton.textContent =
+      "Simular Fallo: SYN -> ACK -> 3x Fallo -> q5";
+    ipInput.value = "";
+  } // --- Inicialización y Event Listeners ---
 
   highlightAutomata("q0", "q0", "");
-  currentIpElement.textContent = "Ninguna IP";
+  currentIpElement.textContent = "NINGUNA IP";
   currentStateElement.textContent = "q0";
   currentDescriptionElement.textContent = "Esperando conexión SYN (q0)";
-  registeredIpsCountElement.textContent = registeredIPs.length; // Muestra 0/3 al inicio // 1. Evento para botones de paquete
+  registeredIpsCountElement.textContent = registeredIPs.length; // Modificar: Agregar event listener al nuevo botón principal
 
-  packetButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      const ip = ipInput.value.trim();
-      const packet = button.dataset.packet;
-      processPacket(ip, packet);
+  if (fullSequenceButton) {
+    fullSequenceButton.addEventListener("click", runFullSequence);
+  }
+
+  // Agregar event listener al nuevo botón de fallo
+  if (failureSequenceButton) {
+    failureSequenceButton.addEventListener("click", () => {
+      ipInput.value = "192.168.1.24"; // Seteamos la IP que debe fallar
+      runSpecificFailure(ipInput.value.trim());
     });
-  }); // 2. Evento para cambiar la IP monitoreada (solo si está registrada)
+  }
 
   ipInput.addEventListener("change", () => {
     const ip = ipInput.value.trim();
-    if (registeredIPs.includes(ip)) {
-      currentMonitoredIP = ip;
-      const connection = activeConnections[ip]; // Actualizar la vista del autómata al estado de la IP seleccionada
+    const connection = activeConnections[ip];
 
+    if (connection) {
+      currentMonitoredIP = ip;
       currentIpElement.textContent = ip;
       currentStateElement.textContent = connection.state;
+      currentStateElement.className = `active-state ${
+        connection.state === "q5" ? "blocked-state" : "active-state"
+      }`;
       currentDescriptionElement.textContent = connection.description;
-      highlightAutomata(connection.state, connection.state, ""); // Solo resaltamos el nodo actual
+      highlightAutomata(connection.state, connection.state, "");
     } else {
-      // Si la IP no está en la lista blanca y se intenta seleccionar, volvemos a mostrar el estado por defecto (q0) y el mensaje de IP no autorizada.
+      // Si no está en activeConnections, está en q0 (inicial) o fue cerrada/bloqueada.
+      currentMonitoredIP = ip; // Monitorear esta IP
       currentIpElement.textContent = ip;
       currentStateElement.textContent = "q0";
-      currentDescriptionElement.textContent =
-        "IP no autorizada o no registrada. Estado: q0 (Esperando SYN)";
-      highlightAutomata("q0", "q0", ""); // CAMBIO 2: Eliminar la ventana de alerta (alert)
+      currentStateElement.className = "active-state";
+      currentDescriptionElement.textContent = ALLOWED_IPS.includes(ip)
+        ? "IP disponible. Estado: q0 (Esperando SYN)"
+        : "IP no registrada. Estado: q0 (Esperando SYN)";
+      highlightAutomata("q0", "q0", "");
     }
   });
 });
